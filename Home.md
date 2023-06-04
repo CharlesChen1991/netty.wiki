@@ -5,7 +5,7 @@
 > * 概述
 > * 从传输方式的划分：Stream/Reader
 > * 从数据格式的划分：file/array/pipe/data/buffer/print/object/transfer
-> * 一个读取的样例
+> * Java IO的代码理解-装饰者模式
 * Java NIO 
 > * 概述
 > * 缓冲区（Buffer）
@@ -129,4 +129,12 @@ IO可以从传输方式上分为**_字节流_**和**_字符流_**两类；其中
 其实我们可以理解为 _**Reader/Writer 实质是在 Stream基础上提供了包装的序列化方式**_  
 
 ***
-
+### JavaIO的设计模式-装饰者模式
+上面讲了Java的类图结构，可以清晰看到类之间的关系。使用装饰者模式主要意图为动态地给一个对象添加一些额外的职责。就增加功能来说，装饰器模式相比生成子类更为灵活。
+而装饰者模式代码关键有两点： 1、Component 类充当抽象角色，不应该具体实现。 2、修饰类引用和继承 Component 类，具体扩展类重写父类方法。  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/b804c9e5-9c60-49b8-b954-6616f5ac1633)  
+以 InputStream 为例，InputStream 是抽象组件；FileInputStream 是 InputStream 的子类，属于具体组件，提供了字节流的输入操作；FilterInputStream 属于抽象装饰者，装饰者用于装饰组件，为组件提供额外的功能。例如 BufferedInputStream 为 FileInputStream 提供缓存的功能。  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/92cde27e-cba7-4166-bccb-eb0262d877b8)  
+实例化一个具有缓存功能的字节流对象时，只需要在 FileInputStream 对象上再套一层 BufferedInputStream 对象即可。  
+        FileInputStream fileInputStream = new FileInputStream(filePath);  
+        BufferedInputStream bufferedInputStream = new BufferedInputStream(fileInputStream);  
