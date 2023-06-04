@@ -166,7 +166,18 @@ Socket是全双工的，可以同时读和写。
 **阻塞IO：**  
 在应用调用recvfrom读取数据时，其系统调用直到数据包到达且被复制到应用缓冲区中或者发送错误时才返回，在此期间一直会等待，进程从调用到返回这段时间内都是被阻塞的称为阻塞IO；  
 ![image](https://github.com/CharlesChen1991/netty/assets/25970916/cfd1deab-e702-4645-b905-c65e10e3ced6)  
-**非阻塞IO: **   
+**非阻塞IO:**    
 非阻塞IO是在应用调用recvfrom读取数据时，如果该缓冲区没有数据的话，就会直接返回一个EWOULDBLOCK错误，不会让应用一直等待中。在没有数据的时候会即刻返回错误标识，那也意味着如果应用要读取数据就需要不断的调用recvfrom请求，直到读取到它数据要的数据为止。  
 ![image](https://github.com/CharlesChen1991/netty/assets/25970916/7aa6ae88-3250-4ed8-9198-746f4fb8f300)  
+**IO复用:**  
+试想，并发情况下服务器很可能一瞬间会收到成千上万的请求，假如以非阻塞IO去处理，则需要相应创建成千上万的线程去不断轮训，浪费大量的资源。故产生了IO复用模型。进程通过将一个或多个fd传递给select，阻塞在select操作上，select帮我们侦测多个fd是否准备就绪，当有fd准备就绪时，select返回数据可读状态，应用程序再调用recvfrom读取数据。  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/32e650c8-6fc5-4d42-afb2-058822646ec7)  
+**信号驱动IO:**  
+在IO复用模型中，select 是以循环的方式去进行，过于暴力且有可能大部分请求均为无效请求。于是便衍生出信号驱动IO模型，首先开启套接口信号驱动IO功能，并通过系统调用sigaction执行一个信号处理函数，此时请求即刻返回，当数据准备就绪时，就生成对应进程的SIGIO信号，通过信号回调通知应用线程调用recvfrom来读取数据。  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/c97cfaba-359e-443c-91fc-4450339bc908)  
+**异步IO:**  
+应用告知内核启动某个操作，并让内核在整个操作完成之后，通知应用，这种模型与信号驱动模型的主要区别在于，信号驱动IO只是由内核通知我们合适可以开始下一个IO操作，而异步IO模型是由内核通知我们操作什么时候完成。  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/c362dd06-2f2d-4fb9-b522-7e4205a9e4fe)  
+
+
 
