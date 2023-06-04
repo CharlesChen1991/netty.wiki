@@ -54,3 +54,71 @@ IO可以从传输方式上分为字节流和字符流两类；其中，字节流
             new CommonIOExample().testCommonFileRead();
         }
 	}
+
+其中文件内容为： "This is a demo for normal io operation" ; 输出如下：  
+<img width="310" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/676f6c35-7c53-45a5-b06e-ff4eec764294">  
+
+
+    ### 这里大家发现问题了吗？   
+    	可以看到，在最后一次循环中，结尾字符多了一个o;是因为我们在读取数组时，没进行重新初始化（当然，也可以按读取到的字符/字节数来打印，也可以得到理想结果）
+
+
+这里可以看到，当我们直接用InputStream去接收字节流，用reader则是可以自动转换成字符流；假如文件中包含中文的话又会如何呢？  
+我们将文件内容改成 “This is a demo for normal io operation 同时我们试试中文”，接下来看看输出：  
+<img width="287" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/15cc5191-1bbc-4a1a-bcd0-b8e76a0f7f11">  
+可以明显看到，Stream 加载数据到内存时，并没有按可读的方式来拆分读取（读取位数不一样），导致出现乱码，接下来我们改一下程序，将读进来的最后一轮的数据从新追加写回文件  
+        
+
+        package javaio;
+
+        import java.io.*;
+
+        /**
+         * Created by charles on 2023/6/4.
+         */
+        public class CommonIOExample {
+
+
+            public void testCommonFileRead() throws IOException {
+                String filePath = this.getClass().getClassLoader().getResource("charfile.txt").getPath();
+
+                // File -> InputStream | Reader -> Memory
+                InputStream inputStream = new FileInputStream(filePath);
+                byte[] inputBuffer = new byte[10];
+                while (inputStream.read(inputBuffer) > 0) {
+                    System.out.println(new String(inputBuffer));
+                }
+                inputStream.close();
+                //Begin use reader
+                System.out.println("---------------------------------");
+                FileReader reader = new FileReader(filePath);
+                char[] buffer = new char[10];
+                if (reader.ready()) {
+                    while (reader.read(buffer) > 0) {
+                        for(int i = 0 ; i < 10 ; i++)
+                            System.out.print(buffer[i]);
+                        System.out.println("");
+                    }
+                }
+                reader.close();
+
+                FileWriter fwriter = new FileWriter(filePath,true);
+                fwriter.write(buffer);
+                fwriter.close();
+
+                FileOutputStream fileOutputStream = new FileOutputStream(filePath,true);
+                fileOutputStream.write(inputBuffer);
+                fileOutputStream.close();
+
+            }
+            public static void main(String[] args) throws IOException {
+                new CommonIOExample().testCommonFileRead();
+            }
+        }
+
+最终输出文件内容为：  
+<img width="731" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/b4e7480b-4ff8-4833-bfab-0425caa0980a">  
+可以理解为，无论是用那种方式去读取，只要我们不修改其内容，信息均不会被破坏。
+
+***
+
