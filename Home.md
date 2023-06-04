@@ -6,6 +6,7 @@
 > * 从传输方式的划分：Stream/Reader
 > * 从数据格式的划分：file/array/pipe/data/buffer/print/object/transfer
 > * Java IO的代码理解-装饰者模式
+> * 网络IO概况
 * Java NIO 
 > * 概述
 > * 缓冲区（Buffer）
@@ -138,3 +139,9 @@ IO可以从传输方式上分为**_字节流_**和**_字符流_**两类；其中
 实例化一个具有缓存功能的字节流对象时，只需要在 FileInputStream 对象上再套一层 BufferedInputStream 对象即可。  
         FileInputStream fileInputStream = new FileInputStream(filePath);  
         BufferedInputStream bufferedInputStream = new BufferedInputStream(fileInputStream);  
+
+***
+
+### JavaIO - 网络IO概况
+其实Steam类里面还有一个特别的类，SocketInputStream，其继承了FileInputStream, 他和文件息息相关，也是网络IO中的关键一环。我们先看看常规的网络模型以及SOCKET（套接字）的位置：  
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/21f76ce9-d9a6-466b-bbff-ec504b56d598)
