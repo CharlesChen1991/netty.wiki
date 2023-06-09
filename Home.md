@@ -286,3 +286,11 @@ I/O 与 NIO 最重要的区别是数据打包和传输的方式，I/O 以流的�
 面向块的 I/O 一次处理一个数据块，按块处理数据比按流处理数据要快得多。但是面向块的 I/O 缺少一些面向流的 I/O 所具有的优雅性和简单性。  
 I/O 包和 NIO 已经很好地集成了，java.io.* 已经以 NIO 为基础重新实现了，所以现在它可以利用 NIO 的一些特性。例如，java.io.* 包中的一些类包含以块的形式读写数据的方法，这使得即使在面向流的系统中，处理速度也会更快。  
 ### 通道与缓冲区
+通道 Channel 是对原 I/O 包中的流的模拟，可以通过它读取和写入数据。通道与流的不同之处在于，流只能在一个方向上移动(一个流必须是 InputStream 或者 OutputStream 的子类)，而通道是双向的，可以用于读、写或者同时用于读写。  
+通道包括以下类型:  
+FileChannel: 从文件中读写数据；  
+DatagramChannel: 通过 UDP 读写网络中数据；  
+SocketChannel: 通过 TCP 读写网络中数据；  
+ServerSocketChannel: 可以监听新进来的 TCP 连接，对每一个新进来的连接都会创建一个 SocketChannel。  
+<img width="1281" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/3883fc7f-c7fd-4d64-a335-1c987d3b6fd6">  
+
