@@ -14,7 +14,7 @@
 >> * 信号驱动IO
 >> * 异步IO
 * Java NIO 
-> * 概述
+> * 概述 - 流与块
 > * 缓冲区（Buffer）
 > * 通道（Channel）
 > * 选择器（Selector）
@@ -183,5 +183,106 @@ Socket是全双工的，可以同时读和写。
 最后总结几个重要概念：  
 _**阻塞IO**_ 和 _**非阻塞IO**_： 这两个概念是程序级别的。主要描述的是程序请求操作系统IO操作后，如果IO资源没有准备好，那么程序该如何处理的问题: 前者等待；后者继续执行(并且使用线程一直轮询，直到有IO资源准备好了)  
 **_同步IO_** 和 _**非同步IO**_：这两个概念是操作系统级别的。主要描述的是操作系统在收到程序请求IO操作后，如果IO资源没有准备好，该如何响应程序的问题: 前者不响应，直到IO资源准备好以后；后者返回一个标记(好让程序和自己知道以后的数据往哪里通知)，当IO资源准备好以后，再用事件机制返回给程序。  
+以下展示一个很常见的Java Socket BIO的实现：  
+_**服务器端：**_  
+> 	    public class DemoServer {
+> 	    public static void main(String[] args) {
+> 	        try {
+> 	            ServerSocket serverSocket = new ServerSocket(ConcurrentSender.port);
+> 	            while (true) {
+> 	                Socket requestSocket = serverSocket.accept();
+> 	                handleSocket(requestSocket);
+> 	            }
+> 	        } catch (IOException e) {
+> 	            e.printStackTrace();
+> 	        }
+> 	    }
+> 	    private static void handleSocket(Socket requestSocket) throws IOException {
+> 	        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:SS");
+> 	        InputStream in = requestSocket.getInputStream();
+> 	        OutputStream out = requestSocket.getOutputStream();
+> 	        byte[] request = new byte[1024];
+> 	        int inResp = in.read(request); // 这里一定不能while 循环去读， 不然 read 方法依然是阻塞的
+> 	        System.out.println(String.format("[%s][%s]接收到来自端口%s 的通讯消息:%s", sdf.format(new Date()), inResp, requestSocket.getPort(), new String(request)));
+> 	        out.write("回发响应信息！".getBytes());
+> 	        in.close();
+> 	        out.close();
+> 	        requestSocket.close();
+> 	    }
+> 	    }
+  
+_**客户端**_  
 
-
+>	 public class ConcurrentSender implements Runnable {	
+>
+>	    public static void main(String[] args) throws InterruptedException {
+>	        Integer concurrentCount = 30;
+>	        CountDownLatch countDownLatch = new CountDownLatch(concurrentCount);
+>	        for (int i = 0; i < concurrentCount; i++, countDownLatch.countDown()) {
+>	            new Thread(new ConcurrentSender(i, countDownLatch)).start();
+>	        }
+>	        synchronized (ConcurrentSender.class) {
+>	            ConcurrentSender.class.wait();
+>	        }
+>	    }	
+>
+>	    public static final int port = 10000;	
+>
+>	    private Integer id;	
+>
+>	    private CountDownLatch watcher;	
+>
+>	    public ConcurrentSender(Integer id, CountDownLatch countDownLatch) {
+>	        this.id = id;
+>	        this.watcher = countDownLatch;
+>	    }	
+>
+>	    @Override
+>	    public void run() {
+>	        InputStream in = null;
+>	        OutputStream out = null;
+>	        Socket socket = null;
+>	        try {
+>	            socket = new Socket("127.0.0.1", port);
+>	            in = socket.getInputStream();
+>	            out = socket.getOutputStream();
+>	            watcher.await();
+>	            out.write(String.format("Client [%s] 正在给你发送消息 ", id).getBytes());
+>	            out.flush();
+>	            System.out.println(String.format("Client [%s] 发送消息完成 ", id));
+>	            byte[] resp = new byte[1024];
+>	            while (in.read(resp) > 0) {
+>	                System.out.println(String.format("Client [%s] got response : %s", id.toString(), new String(resp)));
+>	            }	
+>
+>	        } catch (InterruptedException e) {
+>	            e.printStackTrace();
+>	        } catch (UnknownHostException e) {
+>	            e.printStackTrace();
+>	        } catch (IOException e) {
+>	            e.printStackTrace();
+>	        } finally {
+>	            try {
+>	                if (in != null) {
+>	                    in.close();
+>	                }
+>	                if (out != null) {
+>	                    out.close();
+>	                }
+>	                if (socket != null && !socket.isClosed()) {
+>	                    socket.close();
+>	                }
+>	            } catch (IOException e) {
+>	                e.printStackTrace();
+>	            }
+>	        }
+>	    }
+>	 }
+  
+## Java NIO 
+### 概述  
+I/O 与 NIO 最重要的区别是数据打包和传输的方式，I/O 以流的方式处理数据，而 NIO 以块的方式处理数据。  
+面向流的 I/O 一次处理一个字节数据: 一个输入流产生一个字节数据，一个输出流消费一个字节数据。为流式数据创建过滤器非常容易，链接几个过滤器，以便每个过滤器只负责复杂处理机制的一部分。不利的一面是，面向流的 I/O 通常相当慢。  
+面向块的 I/O 一次处理一个数据块，按块处理数据比按流处理数据要快得多。但是面向块的 I/O 缺少一些面向流的 I/O 所具有的优雅性和简单性。  
+I/O 包和 NIO 已经很好地集成了，java.io.* 已经以 NIO 为基础重新实现了，所以现在它可以利用 NIO 的一些特性。例如，java.io.* 包中的一些类包含以块的形式读写数据的方法，这使得即使在面向流的系统中，处理速度也会更快。  
+### 通道与缓冲区
