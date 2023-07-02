@@ -15,8 +15,8 @@
 >> * 异步IO
 * Java NIO 
 > * 概述 - 流与块
-> * 缓冲区（Buffer）
 > * 通道（Channel）
+> * 缓冲区（Buffer）
 > * 选择器（Selector）
 > * NIO带来的问题
 >> * 惊群  
@@ -286,11 +286,142 @@ I/O 与 NIO 最重要的区别是数据打包和传输的方式，I/O 以流的�
 面向块的 I/O 一次处理一个数据块，按块处理数据比按流处理数据要快得多。但是面向块的 I/O 缺少一些面向流的 I/O 所具有的优雅性和简单性。  
 I/O 包和 NIO 已经很好地集成了，java.io.* 已经以 NIO 为基础重新实现了，所以现在它可以利用 NIO 的一些特性。例如，java.io.* 包中的一些类包含以块的形式读写数据的方法，这使得即使在面向流的系统中，处理速度也会更快。  
 ### 通道与缓冲区
-通道 Channel 是对原 I/O 包中的流的模拟，可以通过它读取和写入数据。通道与流的不同之处在于，流只能在一个方向上移动(一个流必须是 InputStream 或者 OutputStream 的子类)，而通道是双向的，可以用于读、写或者同时用于读写。  
+**通道 Channel** 是对原 I/O 包中的流的模拟，可以通过它读取和写入数据。通道与流的不同之处在于，流只能在一个方向上移动(一个流必须是 InputStream 或者 OutputStream 的子类)，而通道是双向的，可以用于读、写或者同时用于读写。  
 通道包括以下类型:  
 FileChannel: 从文件中读写数据；  
 DatagramChannel: 通过 UDP 读写网络中数据；  
 SocketChannel: 通过 TCP 读写网络中数据；  
 ServerSocketChannel: 可以监听新进来的 TCP 连接，对每一个新进来的连接都会创建一个 SocketChannel。  
 <img width="1281" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/3883fc7f-c7fd-4d64-a335-1c987d3b6fd6">  
+**缓冲区 Buffer**
+发送给一个通道的所有数据都必须首先放到缓冲区中，同样地，从通道中读取的任何数据都要先读到缓冲区中。也就是说，不会直接对通道进行读写数据，而是要先经过缓冲区。缓冲区实质上是一个数组，但它不仅仅是一个数组。缓冲区提供了对数据的结构化访问，而且还可以跟踪系统的读/写进程。缓冲区包括以下类型:
+* ByteBuffer
+* CharBuffer
+* ShortBuffer
+* IntBuffer
+* LongBuffer
+* FloatBuffer
+* DoubleBuffer
+**缓冲区状态变量**
+* capacity: 最大容量；
+* position: 当前已经读写的字节数；
+* limit: 还可以读写的字节数。
+状态变量的改变过程举例:
+① 新建一个大小为 8 个字节的缓冲区，此时 position 为 0，而 limit = capacity = 8。capacity 变量不会改变，下面的讨论会忽略它。
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/2e3d6df1-78b7-4233-82e1-ad294609781a)
+② 从输入通道中读取 5 个字节数据写入缓冲区中，此时 position 移动设置为 5，limit 保持不变。
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/e46d86c5-0daa-430d-bb71-469bc6e13e83)
+③ 在将缓冲区的数据写到输出通道之前，需要先调用 flip() 方法，这个方法将 limit 设置为当前 position，并将 position 设置为 0。
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/29cbd2ff-7f3b-4513-88ac-87f9cd48c27d)
+④ 从缓冲区中取 4 个字节到输出缓冲中，此时 position 设为 4。
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/28562303-fb70-4954-a899-cf12a25a26ad)
+**选择器**
+NIO 实现了 IO 多路复用中的 Reactor 模型，一个线程 Thread 使用一个选择器 Selector 通过轮询的方式去监听多个通道 Channel 上的事件，从而让一个线程就可以处理多个事件。通过配置监听的通道 Channel 为非阻塞，那么当 Channel 上的 IO 事件还未到达时，就不会进入阻塞状态一直等待，而是继续轮询其它 Channel，找到 IO 事件已经到达的 Channel 执行。因为创建和切换线程的开销很大，因此使用一个线程来处理多个事件而不是一个线程处理一个事件具有更好的性能。应该注意的是，只有套接字 Channel 才能配置为非阻塞，而 FileChannel 不能，为 FileChannel 配置非阻塞也没有意义。
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/43bbf676-ef22-437b-96c8-854b3d8a15c8)
 
+**代码例子**
+`
+package javaio;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.nio.channels.ServerSocketChannel;
+import java.nio.channels.SocketChannel;
+import java.util.Iterator;
+import java.util.Set;
+
+/**
+ * BIO的问题其实不用多说了，因为在使用BIO时，主线程会进入阻塞状态，这就非常影响程序的性能，不能充分利用机器资源。但是这样就会有人提出疑问了，那我使用多线程不就可以了吗？
+ * <p>
+ * 但是在高并发的情况下，会创建很多线程，线程会占用内存，线程之间的切换也会浪费资源开销。
+ * <p>
+ * 而NIO只有在连接/通道真正有读写事件发生时(事件驱动)，才会进行读写，就大大地减少了系统的开销。不必为每一个连接都创建一个线程，也不必去维护多个线程。
+ * <p>
+ * 避免了多个线程之间的上下文切换，导致资源的浪费。
+ * <p>
+ * Created by charles on 2023/6/4.
+ */
+public class NIOServer {
+
+    public static void main(String[] args) throws IOException {
+
+        /*创建选择器*/
+        Selector selector = Selector.open();
+
+        /*将通道注册到选择器上*/
+        /*通道必须配置为非阻塞模式，否则使用选择器就没有任何意义了，
+            因为如果通道在某个事件上被阻塞，那么服务器就不能响应其它事件，必须等待这个事件处理完毕才能去处理其它事件，显然这和选择器的作用背道而驰。
+            在将通道注册到选择器上时，还需要指定要注册的具体事件，
+            主要有以下几类:
+            SelectionKey.OP_CONNECT
+            SelectionKey.OP_ACCEPT
+            SelectionKey.OP_READ
+            SelectionKey.OP_WRITE
+         */
+        ServerSocketChannel ssChannel = ServerSocketChannel.open();
+        ssChannel.configureBlocking(false);
+        ssChannel.register(selector, SelectionKey.OP_ACCEPT);
+
+        ServerSocket serverSocket = ssChannel.socket();
+        InetSocketAddress address = new InetSocketAddress("127.0.0.1", 10000);
+        serverSocket.bind(address);
+
+        /*死循环非阻塞监听事件*/
+        while (true) {
+            int num = selector.select();
+            System.out.println("num = " + num);
+            Set<SelectionKey> keys = selector.selectedKeys();
+            Iterator<SelectionKey> keyIterator = keys.iterator();
+            while (keyIterator.hasNext()) {
+                SelectionKey key = keyIterator.next();
+                if (key.isAcceptable()) {
+                    System.out.println("got one acceptable ");
+                    ServerSocketChannel acceptableChannel = (ServerSocketChannel) key.channel();
+                    // 服务器会为每个新连接创建一个 SocketChannel
+                    SocketChannel readableChannel = acceptableChannel.accept();
+                    readableChannel.configureBlocking(false);
+                    // 这个新连接主要用于从客户端读取数据,注意这里用了同一个selector监听!!!
+                    readableChannel.register(selector, SelectionKey.OP_READ);
+                } else if (key.isReadable()) {
+                    System.out.println("got one readable ");
+                    SocketChannel sChannel = (SocketChannel) key.channel();
+                    System.out.println(readDataFromSocketChannel(sChannel));
+                    sChannel.close();
+                }
+                keyIterator.remove();
+            }
+        }
+
+    }
+
+    private static String readDataFromSocketChannel(SocketChannel sChannel) throws IOException {
+        ByteBuffer buffer = ByteBuffer.allocate(1024);
+        StringBuilder data = new StringBuilder();
+        while (true) {
+            buffer.clear();
+            int n = sChannel.read(buffer);
+            if (n == -1) {
+                System.out.println("no data");
+                break;
+            }
+            buffer.flip();
+            int limit = buffer.limit();
+            char[] dst = new char[limit];
+            for (int i = 0; i < limit; i++) {
+                dst[i] = (char) buffer.get(i);
+            }
+            data.append(dst);
+            buffer.clear();
+            if (limit < 1024) {
+                break;
+            }
+        }
+        return data.toString();
+    }
+}
+
+`
