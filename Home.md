@@ -293,7 +293,7 @@ DatagramChannel: 通过 UDP 读写网络中数据；
 SocketChannel: 通过 TCP 读写网络中数据；  
 ServerSocketChannel: 可以监听新进来的 TCP 连接，对每一个新进来的连接都会创建一个 SocketChannel。  
 <img width="1281" alt="image" src="https://github.com/CharlesChen1991/netty/assets/25970916/3883fc7f-c7fd-4d64-a335-1c987d3b6fd6">  
-**缓冲区 Buffer**
+### 缓冲区 Buffer
 发送给一个通道的所有数据都必须首先放到缓冲区中，同样地，从通道中读取的任何数据都要先读到缓冲区中。也就是说，不会直接对通道进行读写数据，而是要先经过缓冲区。缓冲区实质上是一个数组，但它不仅仅是一个数组。缓冲区提供了对数据的结构化访问，而且还可以跟踪系统的读/写进程。缓冲区包括以下类型:
 * ByteBuffer
 * CharBuffer
@@ -302,7 +302,7 @@ ServerSocketChannel: 可以监听新进来的 TCP 连接，对每一个新进来
 * LongBuffer
 * FloatBuffer
 * DoubleBuffer
-**缓冲区状态变量**
+### 缓冲区状态变量
 * capacity: 最大容量；
 * position: 当前已经读写的字节数；
 * limit: 还可以读写的字节数。
@@ -315,12 +315,12 @@ ServerSocketChannel: 可以监听新进来的 TCP 连接，对每一个新进来
 ![image](https://github.com/CharlesChen1991/netty/assets/25970916/29cbd2ff-7f3b-4513-88ac-87f9cd48c27d)
 ④ 从缓冲区中取 4 个字节到输出缓冲中，此时 position 设为 4。
 ![image](https://github.com/CharlesChen1991/netty/assets/25970916/28562303-fb70-4954-a899-cf12a25a26ad)
-**选择器**
+### 选择器
 NIO 实现了 IO 多路复用中的 Reactor 模型，一个线程 Thread 使用一个选择器 Selector 通过轮询的方式去监听多个通道 Channel 上的事件，从而让一个线程就可以处理多个事件。通过配置监听的通道 Channel 为非阻塞，那么当 Channel 上的 IO 事件还未到达时，就不会进入阻塞状态一直等待，而是继续轮询其它 Channel，找到 IO 事件已经到达的 Channel 执行。因为创建和切换线程的开销很大，因此使用一个线程来处理多个事件而不是一个线程处理一个事件具有更好的性能。应该注意的是，只有套接字 Channel 才能配置为非阻塞，而 FileChannel 不能，为 FileChannel 配置非阻塞也没有意义。
 ![image](https://github.com/CharlesChen1991/netty/assets/25970916/43bbf676-ef22-437b-96c8-854b3d8a15c8)
 
-**代码例子**
-`
+### 代码例子
+```
 package javaio;
 
 import java.io.IOException;
@@ -424,4 +424,4 @@ public class NIOServer {
     }
 }
 
-`
+```
