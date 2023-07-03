@@ -456,7 +456,8 @@ IO 多路复用结合线程池，就是 Reactor 模式的基本设计思想：
 > 客户端数量有限，业务处理非常快速，例如 Redis 就是使用单 Reactor 单线程模型
 
 ### 单Reactor多线程
-![image](https://github.com/CharlesChen1991/netty/assets/25970916/c8fe379c-3711-495f-8755-4d1045a91257)
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/07a4a066-ea79-41a5-af8b-b2c4c5c67178)
+
 > **工作流程**
 > 1. Reactor对象通过select监听客户端请求事件，收到事件后，通过dispatch进行分发。
 > 1. 如果建立连接请求，则Acceptor通过accept处理连接请求，然后创建一个Handler对象处理完成连接后的各种事件。
