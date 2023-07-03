@@ -451,10 +451,45 @@ IO 多路复用结合线程池，就是 Reactor 模式的基本设计思想：
 > **缺点**
 > 只有一个线程，无法完全发挥多核 CPU 的性能，造成浪费
 > Handler 在处理某个连接上的业务时，整个进程无法处理其他连接事件，容易导致性能瓶颈
-> 一旦 Reactor 线程意外中断或者跑飞，可能导致整个系统通信模块不可用，无法接收和处理外部消息，造成节点故障
+> 一旦 Reactor 线程意外中断或者跑飞，可能导致整个系统通信模块不可用，无法接收和处理外部消息，造成节点故障 
 > **适用场景**
 > 客户端数量有限，业务处理非常快速，例如 Redis 就是使用单 Reactor 单线程模型
 
+### 单Reactor多线程
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/c8fe379c-3711-495f-8755-4d1045a91257)
+> **工作流程**
+> 1. Reactor对象通过select监听客户端请求事件，收到事件后，通过dispatch进行分发。
+> 1. 如果建立连接请求，则Acceptor通过accept处理连接请求，然后创建一个Handler对象处理完成连接后的各种事件。
+> 1. 如果不是连接请求，则由reactor分发调用连接对应的handler来处理。
+> 1. handler只负责相应事件，不做具体的业务处理，通过read读取数据后，会分发给后面的worker线程池的某个线程处理业务。
+> 1. worker线程池会分配独立线程完成真正的业务，并将结果返回给handler。
+> 1. handler收到响应后，通过send分发将结果返回给client。
+> **优点**
+> 可以充分利用多核 CPU 的处理能力，使 Reactor 更专注于事件分发工作，提升整个应用的吞吐
+> **缺点**
+> 多线程环境下数据共享和访问比较复杂，子线程完成业务处理后把结果传递给主线程 Handler 进行发送，需要考虑共享数据的互斥和保护机制
+> Reactor 主线程单线程运行，承担所有事件的监听和响应，高并发场景下会成为性能瓶颈 
+
+### 主从Reactor-多线程
+![image](https://github.com/CharlesChen1991/netty/assets/25970916/3cd69d20-51c2-4a31-af91-fee84ed4857c)
+> **方案说明：**
+
+> 1. Reactor 主线程 MainReactor 对象通过 select 监听连接事件，收到事件后，通过 Acceptor 处理连接事件；
+> 1. 当 Acceptor 处理连接事件后，MainReactor 将连接分配给 SubReactor；
+> 1. Subreactor 将连接加入到连接队列进行监听，并创建 Handler 进行各种事件处理；
+> 1. 当有新事件发生时，SubReactor 就会调用对应的 Handler 进行处理；
+> 1. Handler 通过 read 读取数据，分发给后面的 Worker 线程进行处理；
+> 1. Worker 线程池分配独立的 Worker 线程进行业务处理，并返回结果；
+> 1. Handler 收到响应的结果后，再通过 send 将结果返回给 Client；
+> 1. Reactor 主线程可以对应多个 Reactor 子线程，即 MainRecator 可以关联多个 SubReactor。 
+> 
+> 相比第二种模型，它将 Reactor 分成两部分： 
+> 1. MainReactor 只用来处理网络IO连接建立的操作，并将建立的连接指定注册到 SubReactor 上
+> 1. SubReactor 负责处理注册其上的连接的事件，完成业务处理，通常 SubReactor 个数可与CPU个数等同
+> 这种 Reactor 实现模型使用非常广泛，比较著名的如 Kafka 主从多线程模型的支持， Nginx 主从 Reactor 多进程模型，Memcached 主从多线程，Netty 主从多线程模型的支持。
+其主要优点如下：
+> 1. MainReactor 与 SubReactor 的数据交互简单，MainReactor 只需把新连接交给 SubReactor，SubReactor 无需返回数据
+> 1. MainReactor 与 SubReactor 主从职责明确，MainReactor只负责接收新连接，SubReactor 负责完成后续的业务处理
 
 
 
